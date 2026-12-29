@@ -5,9 +5,10 @@
         <div>
           <h3 class="page-title">菜品抽取规则</h3>
           <p class="desc">配置每个餐次、每个类别应抽取的菜品数量（0 表示不抽取该类别）</p>
+          <p class="preview-line">按当前配置：每天约 <b>{{ dailyTotal }}</b> 道菜，每周约 <b>{{ weeklyTotal }}</b> 道菜</p>
         </div>
-        <el-button type="primary" @click="handleSave">
-          <el-icon><Check /></el-icon>保存规则
+        <el-button type="primary" @click="handleSave" :loading="saving">
+          <el-icon v-if="!saving"><Check /></el-icon>保存规则
         </el-button>
       </div>
 
@@ -47,6 +48,11 @@ const mealMetas = [
 ]
 
 const mealRows = ref([])
+const saving = ref(false)
+
+// 每天 / 每周预计菜品数（规则按天应用）
+const dailyTotal = computed(() => mealRows.value.reduce((sum, row) => sum + (row.total || 0), 0))
+const weeklyTotal = computed(() => dailyTotal.value * 7)
 
 const categoryColor = (c) => {
   const map = { '荤': '#f56c6c', '半荤': '#e6a23c', '素': '#67c23a', '汤': '#909399' }
@@ -84,10 +90,14 @@ const handleSave = async () => {
       rules.push({ mealType: row.mealType, category: c, quantity: row[c] || 0 })
     })
   })
+  saving.value = true
   try {
     await saveRule({ rules })
     ElMessage.success('保存成功')
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    saving.value = false
+  }
 }
 
 onMounted(loadData)
@@ -108,6 +118,20 @@ onMounted(loadData)
 .desc {
   color: #909399;
   font-size: 13px;
+}
+.preview-line {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #606266;
+  background: #fdf6ec;
+  border: 1px solid #f5dab1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  display: inline-block;
+}
+.preview-line b {
+  color: #e6a23c;
+  font-size: 15px;
 }
 
 .rule-cards {

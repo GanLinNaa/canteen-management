@@ -6,6 +6,10 @@
         <span>食堂管理系统</span>
       </div>
       <el-menu :default-active="$route.path" router class="menu">
+        <el-menu-item index="/dashboard">
+          <el-icon><HomeFilled /></el-icon>
+          <span>数据概览</span>
+        </el-menu-item>
         <el-menu-item index="/dish">
           <el-icon><ForkSpoon /></el-icon>
           <span>菜品管理</span>

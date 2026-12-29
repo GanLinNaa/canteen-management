@@ -23,19 +23,26 @@
           <el-tag :type="status === 'published' ? 'success' : 'warning'" effect="dark" size="large" class="status-tag">
             {{ status === 'published' ? '已发布' : '草稿' }}
           </el-tag>
-          <el-button @click="handleGenerate" :disabled="status === 'published'">
-            <el-icon><Refresh /></el-icon>重新生成
+          <el-button @click="handleGenerate" :disabled="status === 'published' || generating" :loading="generating">
+            <el-icon v-if="!generating"><Refresh /></el-icon>生成该周食谱
           </el-button>
-          <el-button v-if="status === 'published'" type="warning" plain @click="handleUnpublish">
-            <el-icon><RefreshLeft /></el-icon>撤回发布
+          <el-button v-if="status === 'published'" type="warning" plain @click="handleUnpublish" :loading="publishing">
+            <el-icon v-if="!publishing"><RefreshLeft /></el-icon>撤回发布
           </el-button>
-          <el-button type="success" @click="handlePublish" :disabled="status === 'published'">
-            <el-icon><Promotion /></el-icon>确认发布
+          <el-button type="success" @click="handlePublish" :disabled="status === 'published' || menus.length === 0 || publishing" :loading="publishing">
+            <el-icon v-if="!publishing"><Promotion /></el-icon>确认发布
           </el-button>
           <el-button type="primary" plain @click="handleExport">
             <el-icon><Download /></el-icon>导出 Excel
           </el-button>
         </div>
+      </div>
+
+      <!-- 成本汇总条 -->
+      <div v-if="menus.length" class="summary-bar">
+        <span class="sum-item">本周共 <b>{{ menus.length }}</b> 道菜</span>
+        <span class="sum-item">预计总成本 <b class="cost">¥{{ totalCost }}</b></span>
+        <span class="sum-item">日均成本 <b class="cost">¥{{ avgCost }}</b></span>
       </div>
 
       <el-alert
@@ -44,7 +51,7 @@
         :closable="false"
         show-icon
         class="empty-alert"
-        title="当前周暂无食谱数据，点击「重新生成」自动生成下一周食谱，或通过日期选择器切换其他周。"
+        title="该周暂无食谱数据，点击「生成该周食谱」自动生成，或通过周选择器 / 上周下周切换其他周。"
       />
 
       <!-- 周食谱网格：行 = 餐次，列 = 星期 -->
@@ -56,6 +63,7 @@
               <th v-for="d in dayList" :key="d.day" class="day-cell" :class="{ 'today-cell': d.isToday }">
                 <div class="day-name">{{ d.label }}</div>
                 <div class="day-date">{{ d.date }}</div>
+                <div v-if="menus.length" class="day-cost">¥{{ dayCost(d.day) }}</div>
               </th>
             </tr>
           </thead>
@@ -67,7 +75,8 @@
               </td>
               <td v-for="d in dayList" :key="d.day" class="grid-cell">
                 <div class="cell-content">
-                  <div v-for="dish in cellDishes(d.day, meal.type)" :key="dish.id" class="dish-item" :class="dish.category">
+                  <div v-for="dish in cellDishes(d.day, meal.type)" :key="dish.id" class="dish-item" :class="dish.category"
+                       :title="`${dish.dishName}（${dish.category}） ¥${dish.price}`">
                     <div class="dish-info">
                       <span class="dish-name">{{ dish.dishName }}</span>
                       <span class="dish-category">{{ dish.category }}</span>
@@ -138,7 +147,21 @@ const dayNames = ['周一', '周二', '周三', '周四', '周五', '周六', '�
 const weekStartDate = ref('')
 const menus = ref([])
 const loading = ref(false)
+const generating = ref(false)
+const publishing = ref(false)
 const status = ref('draft')
+
+// 本周成本统计（菜单项 price 由后端返回）
+const totalCost = computed(() => {
+  return menus.value.reduce((sum, m) => sum + (Number(m.price) || 0), 0).toFixed(2)
+})
+const avgCost = computed(() => (Number(totalCost.value) / 7).toFixed(2))
+const dayCost = (day) => {
+  return menus.value
+    .filter((m) => m.dayOfWeek === day)
+    .reduce((sum, m) => sum + (Number(m.price) || 0), 0)
+    .toFixed(2)
+}
 
 // 由 weekStartDate 推导出 7 天日期列表
 const dayList = computed(() => {
@@ -231,29 +254,47 @@ const loadData = async () => {
 }
 
 const handleGenerate = () => {
-  ElMessageBox.confirm('将重新生成本周食谱（覆盖当前草稿），确定吗？', '提示', { type: 'warning', confirmButtonText: '生成', cancelButtonText: '取消' })
+  const range = dayList.value.length ? `${dayList.value[0].date} 至 ${dayList.value[6].date}` : ''
+  const hasData = menus.value.length > 0
+  ElMessageBox.confirm(
+    `将为 ${range} 生成食谱${hasData ? '（将覆盖当前草稿）' : ''}，确定吗？`,
+    '生成食谱',
+    { type: 'warning', confirmButtonText: '生成', cancelButtonText: '取消' }
+  )
     .then(async () => {
-      const res = await generateWeekMenu(weekStartDate.value || null)
-      const data = res.data
-      if (data.weekStartDate) {
-        weekStartDate.value = data.weekStartDate
+      generating.value = true
+      try {
+        const res = await generateWeekMenu(weekStartDate.value || null)
+        const data = res.data
+        if (data.weekStartDate) {
+          weekStartDate.value = data.weekStartDate
+        }
+        const warnings = data.warnings || []
+        ElMessage.success(`生成完成，共 ${data.totalCount} 道菜`)
+        if (warnings.length > 0) {
+          ElMessageBox.alert(warnings.join('\n'), '生成警告（菜品不足）', { type: 'warning' })
+        }
+        await loadData()
+      } catch (e) {
+      } finally {
+        generating.value = false
       }
-      const warnings = data.warnings || []
-      ElMessage.success(`生成完成，共 ${data.totalCount} 道菜`)
-      if (warnings.length > 0) {
-        ElMessageBox.alert(warnings.join('\n'), '生成警告（菜品不足）', { type: 'warning' })
-      }
-      loadData()
     })
     .catch(() => {})
 }
 
 const handlePublish = () => {
-  ElMessageBox.confirm('确认发布本周食谱吗？发布后不可再编辑。', '发布确认', { type: 'warning', confirmButtonText: '发布', cancelButtonText: '取消' })
+  ElMessageBox.confirm('确认发布本周食谱吗？发布后不可再编辑（可撤回发布）。', '发布确认', { type: 'warning', confirmButtonText: '发布', cancelButtonText: '取消' })
     .then(async () => {
-      await publishWeekMenu(weekStartDate.value || null)
-      ElMessage.success('发布成功')
-      loadData()
+      publishing.value = true
+      try {
+        await publishWeekMenu(weekStartDate.value || null)
+        ElMessage.success('发布成功')
+        await loadData()
+      } catch (e) {
+      } finally {
+        publishing.value = false
+      }
     })
     .catch(() => {})
 }
@@ -261,9 +302,15 @@ const handlePublish = () => {
 const handleUnpublish = () => {
   ElMessageBox.confirm('撤回发布后本周食谱变为草稿，可继续编辑或重新生成，确定吗？', '撤回发布', { type: 'warning', confirmButtonText: '撤回', cancelButtonText: '取消' })
     .then(async () => {
-      await unpublishWeekMenu(weekStartDate.value || null)
-      ElMessage.success('已撤回发布')
-      loadData()
+      publishing.value = true
+      try {
+        await unpublishWeekMenu(weekStartDate.value || null)
+        ElMessage.success('已撤回发布')
+        await loadData()
+      } catch (e) {
+      } finally {
+        publishing.value = false
+      }
     })
     .catch(() => {})
 }
@@ -355,12 +402,12 @@ const handleExport = async () => {
 onMounted(() => {
   // 支持从季度管理页带周日期跳转：/week-menu?week=YYYY-MM-DD
   const weekQuery = route.query.week
+  let initial = null
   if (weekQuery) {
-    const d = parseDate(String(weekQuery))
-    if (d) {
-      weekStartDate.value = formatDate(getMonday(d))
-    }
+    initial = parseDate(String(weekQuery))
   }
+  // 未指定周时默认展示本周（即使本周暂无数据，也保证表格 7 列正常显示）
+  weekStartDate.value = formatDate(getMonday(initial || new Date()))
   loadData()
 })
 </script>
@@ -392,6 +439,25 @@ onMounted(() => {
 .status-tag {
   font-size: 14px;
 }
+.summary-bar {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  background: #fdf6ec;
+  border: 1px solid #f5dab1;
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #606266;
+}
+.sum-item b {
+  color: #303133;
+  font-size: 15px;
+}
+.sum-item b.cost {
+  color: #f56c6c;
+}
 .empty-alert {
   margin-bottom: 16px;
 }
@@ -413,10 +479,9 @@ onMounted(() => {
   background: #fafafa;
 }
 .day-cell {
-  height: 48px;
   background: #fafafa;
   text-align: center;
-  padding: 6px;
+  padding: 8px 6px;
 }
 .day-cell.today-cell {
   background: #fdf0e0;
@@ -432,6 +497,12 @@ onMounted(() => {
 .day-date {
   font-size: 12px;
   color: #909399;
+}
+.day-cost {
+  font-size: 12px;
+  color: #e6a23c;
+  margin-top: 2px;
+  font-weight: 600;
 }
 .meal-cell {
   text-align: center;

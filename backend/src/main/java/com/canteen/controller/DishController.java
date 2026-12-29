@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 菜品接口
@@ -45,6 +46,14 @@ public class DishController {
                                            @RequestParam(required = false) String name,
                                            @RequestParam(required = false) String category) {
         return Result.success(dishService.page(pageNum, pageSize, name, category));
+    }
+
+    /**
+     * 菜品统计（总数/启用/停用）
+     */
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats() {
+        return Result.success(dishService.stats());
     }
 
     @GetMapping("/{id}")

@@ -72,14 +72,17 @@
               <el-button size="small" @click="openWeek(q.startWeekDate)">
                 <el-icon><Calendar /></el-icon>查看周食谱
               </el-button>
-              <el-button size="small" type="primary" plain @click="handleGenerate(q)">
-                <el-icon><Refresh /></el-icon>生成季度食谱
+              <el-button size="small" type="primary" plain @click="handleGenerate(q)"
+                         :loading="busyKey === q.id + '-generate'" :disabled="!!busyKey">
+                <el-icon v-if="busyKey !== q.id + '-generate'"><Refresh /></el-icon>生成季度食谱
               </el-button>
-              <el-button size="small" type="success" plain :disabled="q.draftWeeks === 0" @click="handlePublish(q)">
-                <el-icon><Promotion /></el-icon>一键发布
+              <el-button size="small" type="success" plain :disabled="q.draftWeeks === 0 || !!busyKey" @click="handlePublish(q)"
+                         :loading="busyKey === q.id + '-publish'">
+                <el-icon v-if="busyKey !== q.id + '-publish'"><Promotion /></el-icon>一键发布
               </el-button>
-              <el-button v-if="q.publishedWeeks > 0" size="small" type="warning" plain @click="handleUnpublish(q)">
-                <el-icon><RefreshLeft /></el-icon>撤回发布
+              <el-button v-if="q.publishedWeeks > 0" size="small" type="warning" plain @click="handleUnpublish(q)"
+                         :loading="busyKey === q.id + '-unpublish'" :disabled="!!busyKey">
+                <el-icon v-if="busyKey !== q.id + '-unpublish'"><RefreshLeft /></el-icon>撤回发布
               </el-button>
               <el-button size="small" plain @click="handleExport(q)">
                 <el-icon><Download /></el-icon>导出
@@ -192,6 +195,7 @@ const router = useRouter()
 const quarters = ref([])
 const loading = ref(false)
 const saving = ref(false)
+const busyKey = ref('')
 const dialogVisible = ref(false)
 const formRef = ref()
 
@@ -367,20 +371,26 @@ const handleGenerate = (q) => {
     { type: 'warning', confirmButtonText: '生成', cancelButtonText: '取消' }
   )
     .then(async () => {
-      const res = await generateQuarter(q.id)
-      const d = res.data
-      ElMessage.success(
-        `生成完成：共 ${d.weekCount} 周，生成 ${d.generatedWeeks} 周${
-          d.skippedPublishedWeeks > 0 ? `，跳过已发布 ${d.skippedPublishedWeeks} 周` : ''
-        }，共 ${d.totalDishes} 道菜`
-      )
-      if (d.warnings && d.warnings.length > 0) {
-        ElMessageBox.alert(d.warnings.join('\n'), '生成警告（菜品不足）', {
-          type: 'warning',
-          customStyle: { whiteSpace: 'pre-wrap' }
-        })
+      busyKey.value = q.id + '-generate'
+      try {
+        const res = await generateQuarter(q.id)
+        const d = res.data
+        ElMessage.success(
+          `生成完成：共 ${d.weekCount} 周，生成 ${d.generatedWeeks} 周${
+            d.skippedPublishedWeeks > 0 ? `，跳过已发布 ${d.skippedPublishedWeeks} 周` : ''
+          }，共 ${d.totalDishes} 道菜`
+        )
+        if (d.warnings && d.warnings.length > 0) {
+          ElMessageBox.alert(d.warnings.join('\n'), '生成警告（菜品不足）', {
+            type: 'warning',
+            customStyle: { whiteSpace: 'pre-wrap' }
+          })
+        }
+        await loadData()
+      } catch (e) {
+      } finally {
+        busyKey.value = ''
       }
-      loadData()
     })
     .catch(() => {})
 }
@@ -392,9 +402,15 @@ const handlePublish = (q) => {
     { type: 'warning', confirmButtonText: '发布', cancelButtonText: '取消' }
   )
     .then(async () => {
-      const res = await publishQuarter(q.id)
-      ElMessage.success(`已发布 ${res.data} 周`)
-      loadData()
+      busyKey.value = q.id + '-publish'
+      try {
+        const res = await publishQuarter(q.id)
+        ElMessage.success(`已发布 ${res.data} 周`)
+        await loadData()
+      } catch (e) {
+      } finally {
+        busyKey.value = ''
+      }
     })
     .catch(() => {})
 }
@@ -406,9 +422,15 @@ const handleUnpublish = (q) => {
     { type: 'warning', confirmButtonText: '撤回', cancelButtonText: '取消' }
   )
     .then(async () => {
-      const res = await unpublishQuarter(q.id)
-      ElMessage.success(`已撤回 ${res.data} 周`)
-      loadData()
+      busyKey.value = q.id + '-unpublish'
+      try {
+        const res = await unpublishQuarter(q.id)
+        ElMessage.success(`已撤回 ${res.data} 周`)
+        await loadData()
+      } catch (e) {
+      } finally {
+        busyKey.value = ''
+      }
     })
     .catch(() => {})
 }

@@ -10,6 +10,10 @@ export function getDishPage(params) {
   return request.get('/dish/page', { params })
 }
 
+export function getDishStats() {
+  return request.get('/dish/stats')
+}
+
 export function getDish(id) {
   return request.get(`/dish/${id}`)
 }

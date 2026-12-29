@@ -20,7 +20,9 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -54,6 +56,19 @@ public class DishService {
                 .map(d -> DishVO.from(d, listMaterials(d.getId())))
                 .collect(Collectors.toList());
         return PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(), vos);
+    }
+
+    /**
+     * 菜品统计：总数 / 启用 / 停用（用于列表页统计卡片）
+     */
+    public Map<String, Object> stats() {
+        long total = dishMapper.selectCount(null);
+        long enabled = dishMapper.selectCount(new LambdaQueryWrapper<Dish>().eq(Dish::getStatus, 1));
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("total", total);
+        map.put("enabled", enabled);
+        map.put("disabled", total - enabled);
+        return map;
     }
 
     /**

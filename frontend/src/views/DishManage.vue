@@ -7,17 +7,8 @@
           <el-icon><ForkSpoon /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-num">{{ total }}</div>
+          <div class="stat-num">{{ stats.total }}</div>
           <div class="stat-label">菜品总数</div>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon" style="background: #e8f4ff; color: #409eff">
-          <el-icon><Grid /></el-icon>
-        </div>
-        <div class="stat-info">
-          <div class="stat-num">{{ categories.length }}</div>
-          <div class="stat-label">菜品类别</div>
         </div>
       </div>
       <div class="stat-card">
@@ -25,8 +16,17 @@
           <el-icon><Select /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-num">{{ enabledCount }}</div>
+          <div class="stat-num">{{ stats.enabled }}</div>
           <div class="stat-label">启用中</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #f4f4f5; color: #909399">
+          <el-icon><CircleClose /></el-icon>
+        </div>
+        <div class="stat-info">
+          <div class="stat-num">{{ stats.disabled }}</div>
+          <div class="stat-label">已停用</div>
         </div>
       </div>
     </div>
@@ -188,7 +188,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSave">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -198,7 +198,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  getDishPage, createDish, updateDish, deleteDish,
+  getDishPage, getDishStats, createDish, updateDish, deleteDish,
   downloadTemplate as downloadTemplateApi, importDish, exportDish
 } from '../api'
 
@@ -210,10 +210,11 @@ const total = ref(0)
 const loading = ref(false)
 const query = reactive({ pageNum: 1, pageSize: 10, name: '', category: '' })
 
-// 启用中的菜品数量（当前页内统计，供卡片展示）
-const enabledCount = computed(() => list.value.filter((d) => d.status === 1).length)
+// 统计卡片（来自后端全量统计，不受分页/筛选影响）
+const stats = reactive({ total: 0, enabled: 0, disabled: 0 })
 
 const dialogVisible = ref(false)
+const saving = ref(false)
 const editingId = ref(null)
 const formRef = ref()
 const form = reactive({
@@ -253,6 +254,13 @@ const loadData = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const loadStats = async () => {
+  try {
+    const res = await getDishStats()
+    Object.assign(stats, res.data || { total: 0, enabled: 0, disabled: 0 })
+  } catch (e) {}
 }
 
 const handleSearch = () => {
@@ -312,6 +320,7 @@ const handleSave = () => {
         unitPrice: m.unitPrice
       }))
     }
+    saving.value = true
     try {
       if (editingId.value) {
         await updateDish(payload)
@@ -322,7 +331,11 @@ const handleSave = () => {
       }
       dialogVisible.value = false
       loadData()
-    } catch (e) {}
+      loadStats()
+    } catch (e) {
+    } finally {
+      saving.value = false
+    }
   })
 }
 
@@ -333,6 +346,7 @@ const handleDelete = (row) => {
         await deleteDish(row.id)
         ElMessage.success('删除成功')
         loadData()
+        loadStats()
       } catch (e) {}
     })
     .catch(() => {})
@@ -357,6 +371,7 @@ const handleImport = async (file) => {
       ElMessageBox.alert(res.data.failMessages.join('\n'), '导入失败明细', { type: 'warning', customStyle: { whiteSpace: 'pre-wrap' } })
     }
     loadData()
+    loadStats()
   } catch (e) {}
   return false
 }
@@ -374,6 +389,7 @@ const exportOne = async (row) => {
 
 onMounted(() => {
   loadData()
+  loadStats()
 })
 </script>
 
