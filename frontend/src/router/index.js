@@ -24,6 +24,12 @@ const routes = [
         meta: { title: '规则设置' }
       },
       {
+        path: 'quarter',
+        name: 'Quarter',
+        component: () => import('../views/QuarterManage.vue'),
+        meta: { title: '季度管理' }
+      },
+      {
         path: 'week-menu',
         name: 'WeekMenu',
         component: () => import('../views/WeekMenu.vue'),

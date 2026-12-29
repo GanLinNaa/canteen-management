@@ -18,3 +18,4 @@ frontend/dist/
 
 # 系统
 .DS_Store
+.workbuddy/

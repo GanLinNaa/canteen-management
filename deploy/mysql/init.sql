@@ -104,7 +104,24 @@ CREATE TABLE `week_menu` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '周食谱明细表';
 
 -- ------------------------------------------------------------
--- 6. 系统配置表
+-- 6. 季度表（起止周范围）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `quarter`;
+CREATE TABLE `quarter` (
+    `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`            VARCHAR(64)  NOT NULL COMMENT '季度名称',
+    `start_week_date` DATE         NOT NULL COMMENT '起始周（周一）',
+    `end_week_date`   DATE         NOT NULL COMMENT '结束周（周一）',
+    `remark`          VARCHAR(255) DEFAULT NULL COMMENT '备注',
+    `create_time`     DATETIME     DEFAULT NULL COMMENT '创建时间',
+    `update_time`     DATETIME     DEFAULT NULL COMMENT '更新时间',
+    `deleted`         TINYINT      DEFAULT 0 COMMENT '逻辑删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_week_range` (`start_week_date`, `end_week_date`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '季度表';
+
+-- ------------------------------------------------------------
+-- 7. 系统配置表
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `sys_config`;
 CREATE TABLE `sys_config` (

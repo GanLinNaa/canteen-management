@@ -79,6 +79,47 @@ export function publishWeekMenu(weekStartDate) {
   return request.post('/week-menu/publish', null, { params: { weekStartDate } })
 }
 
+export function unpublishWeekMenu(weekStartDate) {
+  return request.post('/week-menu/unpublish', null, { params: { weekStartDate } })
+}
+
 export function exportWeekMenu(weekStartDate) {
   return request.get('/week-menu/export', { params: { weekStartDate }, responseType: 'blob' })
+}
+
+// ---------- 季度管理 ----------
+export function getQuarterList() {
+  return request.get('/quarter/list')
+}
+
+export function getQuarter(id) {
+  return request.get(`/quarter/${id}`)
+}
+
+export function createQuarter(data) {
+  return request.post('/quarter', data)
+}
+
+export function updateQuarter(data) {
+  return request.put('/quarter', data)
+}
+
+export function deleteQuarter(id) {
+  return request.delete(`/quarter/${id}`)
+}
+
+export function generateQuarter(id) {
+  return request.post(`/quarter/${id}/generate`)
+}
+
+export function publishQuarter(id) {
+  return request.post(`/quarter/${id}/publish`)
+}
+
+export function unpublishQuarter(id) {
+  return request.post(`/quarter/${id}/unpublish`)
+}
+
+export function exportQuarter(id) {
+  return request.get(`/quarter/${id}/export`, { responseType: 'blob' })
 }

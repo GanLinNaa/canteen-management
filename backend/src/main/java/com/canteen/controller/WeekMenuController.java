@@ -54,6 +54,12 @@ public class WeekMenuController {
         return Result.success("发布成功", null);
     }
 
+    @PostMapping("/unpublish")
+    public Result<Void> unpublish(@RequestParam(required = false) LocalDate weekStartDate) {
+        weekMenuService.unpublish(weekStartDate);
+        return Result.success("已撤回发布", null);
+    }
+
     @GetMapping("/export")
     public void export(@RequestParam(required = false) LocalDate weekStartDate, HttpServletResponse response) throws IOException {
         weekMenuService.export(weekStartDate, response);

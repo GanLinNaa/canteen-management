@@ -32,6 +32,8 @@ public class MybatisPlusConfig {
             public void insertFill(MetaObject metaObject) {
                 this.strictInsertFill(metaObject, "createTime", LocalDateTime.class, LocalDateTime.now());
                 this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
+                // 逻辑删除字段默认填充 0（未删除），否则 insert 时 deleted 为 null，导致后续 WHERE deleted=0 查不到
+                this.strictInsertFill(metaObject, "deleted", Integer.class, 0);
             }
 
             @Override

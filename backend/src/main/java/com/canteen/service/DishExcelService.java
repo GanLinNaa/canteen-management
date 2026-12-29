@@ -8,6 +8,7 @@ import com.canteen.entity.Dish;
 import com.canteen.entity.DishMaterial;
 import com.canteen.mapper.DishMapper;
 import com.canteen.mapper.DishMaterialMapper;
+import com.canteen.util.DishExportRow;
 import com.canteen.util.DishImportRow;
 import com.canteen.util.MaterialImportRow;
 import com.canteen.vo.ImportResultVO;
@@ -141,11 +142,22 @@ public class DishExcelService {
 
         for (String dishName : allDishes.keySet()) {
             try {
-                String category = dishCategoryMap.getOrDefault(dishName, "荤");
-                if (DishCategory.fromLabel(category) == null && DishCategory.fromCode(category) == null) {
-                    fails.add("菜品【" + dishName + "】：非法类别 " + category);
+                // 类别规范化：去空格 + 兼容中英文，统一落库中文标签
+                String rawCategory = dishCategoryMap.get(dishName);
+                String trimmedCategory = rawCategory == null ? "" : rawCategory.trim();
+                if (!StringUtils.hasText(trimmedCategory)) {
+                    fails.add("菜品【" + dishName + "】：未填写类别");
                     continue;
                 }
+                DishCategory categoryEnum = DishCategory.fromLabel(trimmedCategory);
+                if (categoryEnum == null) {
+                    categoryEnum = DishCategory.fromCode(trimmedCategory);
+                }
+                if (categoryEnum == null) {
+                    fails.add("菜品【" + dishName + "】：非法类别 " + rawCategory);
+                    continue;
+                }
+                String category = categoryEnum.getLabel();
                 List<MaterialImportRow> materials = materialMap.getOrDefault(dishName, new ArrayList<>());
                 if (materials.isEmpty()) {
                     fails.add("菜品【" + dishName + "】：没有配方明细");
@@ -159,14 +171,16 @@ public class DishExcelService {
                 dto.setStatus(1);
                 List<DishDTO.MaterialDTO> materialDTOs = new ArrayList<>();
                 for (MaterialImportRow m : materials) {
-                    if (!StringUtils.hasText(m.getMaterialName()) || m.getQuantity() == null || m.getUnitPrice() == null) {
-                        fails.add("菜品【" + dishName + "】：配方明细存在空字段");
+                    if (!StringUtils.hasText(m.getMaterialName()) || !StringUtils.hasText(m.getUnit())
+                            || m.getQuantity() == null || m.getQuantity().compareTo(BigDecimal.ZERO) <= 0
+                            || m.getUnitPrice() == null || m.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
+                        fails.add("菜品【" + dishName + "】：配方明细存在无效字段（材料/单位必填，用量>0，单价>=0）");
                         continue;
                     }
                     DishDTO.MaterialDTO md = new DishDTO.MaterialDTO();
-                    md.setMaterialName(m.getMaterialName());
+                    md.setMaterialName(m.getMaterialName().trim());
                     md.setQuantity(m.getQuantity());
-                    md.setUnit(StringUtils.hasText(m.getUnit()) ? m.getUnit() : "g");
+                    md.setUnit(m.getUnit().trim());
                     md.setUnitPrice(m.getUnitPrice());
                     materialDTOs.add(md);
                 }
@@ -237,11 +251,29 @@ public class DishExcelService {
         List<DishMaterial> materials = materialMapper.selectList(
                 new LambdaQueryWrapper<DishMaterial>().eq(DishMaterial::getDishId, dishId));
 
+        List<DishExportRow> rows = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (DishMaterial m : materials) {
+            DishExportRow row = new DishExportRow();
+            row.setMaterialName(m.getMaterialName());
+            row.setQuantity(m.getQuantity());
+            row.setUnit(m.getUnit());
+            row.setUnitPrice(m.getUnitPrice());
+            BigDecimal amount = m.getAmount() != null ? m.getAmount() : BigDecimal.ZERO;
+            row.setAmount(amount);
+            total = total.add(amount);
+            rows.add(row);
+        }
+        DishExportRow totalRow = new DishExportRow();
+        totalRow.setMaterialName("合计");
+        totalRow.setAmount(total.setScale(2, java.math.RoundingMode.HALF_UP));
+        rows.add(totalRow);
+
         setExcelResponse(response, dish.getName() + "_配方.xlsx");
         EasyExcel.write(response.getOutputStream())
                 .sheet("配方明细")
-                .head(DishMaterial.class)
-                .doWrite(materials);
+                .head(DishExportRow.class)
+                .doWrite(rows);
     }
 
     private void setExcelResponse(HttpServletResponse response, String fileName) throws UnsupportedEncodingException {

@@ -72,12 +72,14 @@ public class DishService {
      */
     @Transactional(rollbackFor = Exception.class)
     public DishVO create(DishDTO dto) {
-        validateCategory(dto.getCategory());
-        checkNameDuplicate(dto.getName(), null);
+        String name = normalizeName(dto.getName());
+        String category = normalizeCategory(dto.getCategory());
+        validateMaterials(dto.getMaterials());
+        checkNameDuplicate(name, null);
 
         Dish dish = new Dish();
-        dish.setName(dto.getName());
-        dish.setCategory(dto.getCategory());
+        dish.setName(name);
+        dish.setCategory(category);
         dish.setRemark(dto.getRemark());
         dish.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
         dish.setPrice(calculateTotalPrice(dto.getMaterials()));
@@ -93,17 +95,19 @@ public class DishService {
     @Transactional(rollbackFor = Exception.class)
     public DishVO update(DishDTO dto) {
         if (dto.getId() == null) {
-            throw new BusinessException("菜品 ID 不能为空");
+            throw new BusinessException(400, "菜品 ID 不能为空");
         }
         Dish dish = dishMapper.selectById(dto.getId());
         if (dish == null) {
             throw new BusinessException(404, "菜品不存在");
         }
-        validateCategory(dto.getCategory());
-        checkNameDuplicate(dto.getName(), dto.getId());
+        String name = normalizeName(dto.getName());
+        String category = normalizeCategory(dto.getCategory());
+        validateMaterials(dto.getMaterials());
+        checkNameDuplicate(name, dto.getId());
 
-        dish.setName(dto.getName());
-        dish.setCategory(dto.getCategory());
+        dish.setName(name);
+        dish.setCategory(category);
         dish.setRemark(dto.getRemark());
         dish.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
         dish.setPrice(calculateTotalPrice(dto.getMaterials()));
@@ -127,7 +131,7 @@ public class DishService {
         Long refCount = weekMenuMapper.selectCount(
                 new LambdaQueryWrapper<WeekMenu>().eq(WeekMenu::getDishId, id));
         if (refCount != null && refCount > 0) {
-            throw new BusinessException("该菜品已被周食谱引用，无法删除");
+            throw new BusinessException(409, "该菜品已被周食谱引用，无法删除");
         }
         materialMapper.delete(new LambdaQueryWrapper<DishMaterial>().eq(DishMaterial::getDishId, id));
         dishMapper.deleteById(id);
@@ -150,9 +154,9 @@ public class DishService {
         for (DishDTO.MaterialDTO m : materials) {
             DishMaterial material = new DishMaterial();
             material.setDishId(dishId);
-            material.setMaterialName(m.getMaterialName());
+            material.setMaterialName(m.getMaterialName().trim());
             material.setQuantity(m.getQuantity());
-            material.setUnit(m.getUnit());
+            material.setUnit(m.getUnit().trim());
             material.setUnitPrice(m.getUnitPrice());
             // amount = quantity × unit_price，保留 2 位小数
             material.setAmount(m.getQuantity().multiply(m.getUnitPrice()).setScale(2, RoundingMode.HALF_UP));
@@ -192,9 +196,54 @@ public class DishService {
         return vos;
     }
 
-    private void validateCategory(String category) {
-        if (DishCategory.fromLabel(category) == null && DishCategory.fromCode(category) == null) {
-            throw new BusinessException("非法类别：" + category);
+    private String normalizeName(String name) {
+        if (!StringUtils.hasText(name)) {
+            throw new BusinessException(400, "菜品名称不能为空");
+        }
+        return name.trim();
+    }
+
+    /**
+     * 规范类别：去掉首尾空格，兼容中文标签与英文 code，统一落库中文标签
+     */
+    private String normalizeCategory(String category) {
+        if (!StringUtils.hasText(category)) {
+            throw new BusinessException(400, "菜品类别不能为空");
+        }
+        String c = category.trim();
+        DishCategory dc = DishCategory.fromLabel(c);
+        if (dc == null) {
+            dc = DishCategory.fromCode(c);
+        }
+        if (dc == null) {
+            throw new BusinessException(400, "非法类别：" + c);
+        }
+        return dc.getLabel();
+    }
+
+    /**
+     * 配方明细校验：名称/单位非空、用量必须大于 0、单价不能为负
+     */
+    private void validateMaterials(List<DishDTO.MaterialDTO> materials) {
+        if (materials == null || materials.isEmpty()) {
+            throw new BusinessException(400, "配方明细不能为空");
+        }
+        for (DishDTO.MaterialDTO m : materials) {
+            if (m == null) {
+                throw new BusinessException(400, "配方明细存在空行");
+            }
+            if (!StringUtils.hasText(m.getMaterialName())) {
+                throw new BusinessException(400, "材料名称不能为空");
+            }
+            if (!StringUtils.hasText(m.getUnit())) {
+                throw new BusinessException(400, "材料单位不能为空");
+            }
+            if (m.getQuantity() == null || m.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException(400, "材料「" + m.getMaterialName().trim() + "」用量必须大于 0");
+            }
+            if (m.getUnitPrice() == null || m.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BusinessException(400, "材料「" + m.getMaterialName().trim() + "」单位价格不能为负数");
+            }
         }
     }
 
@@ -204,7 +253,7 @@ public class DishService {
                 .ne(excludeId != null, Dish::getId, excludeId);
         Long count = dishMapper.selectCount(wrapper);
         if (count != null && count > 0) {
-            throw new BusinessException("菜品名称已存在：" + name);
+            throw new BusinessException(409, "菜品名称已存在：" + name);
         }
     }
 }

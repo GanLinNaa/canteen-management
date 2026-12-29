@@ -1,50 +1,118 @@
 <template>
-  <div>
+  <div class="page-container">
+    <!-- 统计卡片 -->
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fdf0e0; color: #e6a23c">
+          <el-icon><ForkSpoon /></el-icon>
+        </div>
+        <div class="stat-info">
+          <div class="stat-num">{{ total }}</div>
+          <div class="stat-label">菜品总数</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #e8f4ff; color: #409eff">
+          <el-icon><Grid /></el-icon>
+        </div>
+        <div class="stat-info">
+          <div class="stat-num">{{ categories.length }}</div>
+          <div class="stat-label">菜品类别</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #e7f8ee; color: #67c23a">
+          <el-icon><Select /></el-icon>
+        </div>
+        <div class="stat-info">
+          <div class="stat-num">{{ enabledCount }}</div>
+          <div class="stat-label">启用中</div>
+        </div>
+      </div>
+    </div>
+
     <el-card>
-      <!-- 搜索栏 -->
+      <!-- 工具栏 -->
       <div class="toolbar">
-        <el-input v-model="query.name" placeholder="按名称搜索" clearable style="width: 200px" @keyup.enter="loadData" />
-        <el-select v-model="query.category" placeholder="按类别筛选" clearable style="width: 140px">
-          <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
-        </el-select>
-        <el-button type="primary" @click="loadData">查询</el-button>
-        <el-button type="success" @click="openCreate">新建菜品</el-button>
-        <el-button @click="downloadTemplate">下载导入模板</el-button>
-        <el-upload :show-file-list="false" :before-upload="handleImport" accept=".xlsx" style="display: inline-block">
-          <el-button type="warning">导入 Excel</el-button>
-        </el-upload>
+        <div class="toolbar-left">
+          <el-input v-model="query.name" placeholder="按名称搜索" clearable style="width: 220px" @keyup.enter="handleSearch" @clear="handleSearch">
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
+          <el-select v-model="query.category" placeholder="按类别筛选" clearable style="width: 140px" @change="handleSearch">
+            <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+          </el-select>
+          <el-button type="primary" @click="handleSearch">
+            <el-icon><Search /></el-icon>查询
+          </el-button>
+        </div>
+        <div class="toolbar-right">
+          <el-button @click="downloadTemplate">
+            <el-icon><Download /></el-icon>下载模板
+          </el-button>
+          <el-upload :show-file-list="false" :before-upload="handleImport" accept=".xlsx" style="display: inline-block; margin-right: 8px">
+            <el-button>
+              <el-icon><Upload /></el-icon>导入 Excel
+            </el-button>
+          </el-upload>
+          <el-button type="primary" @click="openCreate">
+            <el-icon><Plus /></el-icon>新建菜品
+          </el-button>
+        </div>
       </div>
 
       <!-- 表格 -->
-      <el-table :data="list" v-loading="loading" border stripe>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="name" label="名称" min-width="120" />
-        <el-table-column prop="category" label="类别" width="90">
+      <el-table :data="list" v-loading="loading" stripe>
+        <el-table-column prop="id" label="ID" width="70" align="center" />
+        <el-table-column prop="name" label="菜品名称" min-width="130">
           <template #default="{ row }">
-            <el-tag :type="categoryTagType(row.category)">{{ row.category }}</el-tag>
+            <span class="dish-name">{{ row.name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="price" label="价格(元)" width="100" />
-        <el-table-column label="配方" min-width="220">
+        <el-table-column prop="category" label="类别" width="90" align="center">
           <template #default="{ row }">
-            <div v-for="m in row.materials" :key="m.id" class="material-line">
-              {{ m.materialName }} {{ m.quantity }}{{ m.unit }} × ¥{{ m.unitPrice }} = ¥{{ m.amount }}
+            <el-tag :type="categoryTagType(row.category)" effect="light" round>{{ row.category }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="价格" width="110" align="right">
+          <template #default="{ row }">
+            <span class="price-text">¥{{ row.price }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="配方明细" min-width="240">
+          <template #default="{ row }">
+            <div class="material-list">
+              <div v-for="m in row.materials" :key="m.id" class="material-line">
+                <span class="material-name">{{ m.materialName }}</span>
+                <span class="material-calc">{{ m.quantity }}{{ m.unit }} × ¥{{ m.unitPrice }}</span>
+                <span class="material-amount">¥{{ m.amount }}</span>
+              </div>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
-        <el-table-column label="状态" width="80">
+        <el-table-column prop="remark" label="备注" min-width="110" show-overflow-tooltip />
+        <el-table-column label="状态" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
+            <el-tag :type="row.status === 1 ? 'success' : 'info'" effect="plain" size="small">
+              {{ row.status === 1 ? '启用' : '停用' }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="warning" @click="exportOne(row)">导出</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button link type="primary" @click="openEdit(row)">
+              <el-icon><Edit /></el-icon>编辑
+            </el-button>
+            <el-button link type="warning" @click="exportOne(row)">
+              <el-icon><Download /></el-icon>导出
+            </el-button>
+            <el-button link type="danger" @click="handleDelete(row)">
+              <el-icon><Delete /></el-icon>删除
+            </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <el-empty description="暂无菜品，点击「新建菜品」开始添加" :image-size="80" />
+        </template>
       </el-table>
 
       <el-pagination
@@ -53,48 +121,67 @@
         v-model:page-size="query.pageSize"
         :total="total"
         :page-sizes="[10, 20, 50]"
-        layout="total, sizes, prev, pager, next"
+        layout="total, sizes, prev, pager, next, jumper"
         @current-change="loadData"
         @size-change="loadData"
       />
     </el-card>
 
     <!-- 新建/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑菜品' : '新建菜品'" width="760px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑菜品' : '新建菜品'" width="780px" destroy-on-close :close-on-click-modal="false">
       <el-form :model="form" :rules="formRules" ref="formRef" label-width="80px">
-        <el-form-item label="名称" prop="name">
-          <el-input v-model="form.name" placeholder="菜品名称" />
-        </el-form-item>
-        <el-form-item label="类别" prop="category">
-          <el-select v-model="form.category" placeholder="选择类别">
-            <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" placeholder="备注" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
-        </el-form-item>
-
-        <el-divider content-position="left">配方明细（价格自动计算）</el-divider>
-
-        <div v-for="(m, index) in form.materials" :key="index" class="material-row">
-          <el-form-item label-width="0" :prop="`materials.${index}.materialName`" :rules="[{ required: true, message: '必填', trigger: 'blur' }]">
-            <el-input v-model="m.materialName" placeholder="材料名称" />
+        <div class="dialog-form-row">
+          <el-form-item label="名称" prop="name" class="flex-item">
+            <el-input v-model="form.name" placeholder="请输入菜品名称" />
           </el-form-item>
-          <el-input-number v-model="m.quantity" :min="0" :precision="3" :step="0.1" controls-position="right" placeholder="用量" />
-          <el-select v-model="m.unit" placeholder="单位" style="width: 90px">
-            <el-option v-for="u in units" :key="u" :label="u" :value="u" />
-          </el-select>
-          <el-input-number v-model="m.unitPrice" :min="0" :precision="2" :step="0.5" controls-position="right" placeholder="单价(元)" />
-          <span class="amount">= ¥{{ calcAmount(m) }}</span>
-          <el-button type="danger" circle plain size="small" @click="removeMaterial(index)">✕</el-button>
+          <el-form-item label="类别" prop="category" class="flex-item">
+            <el-select v-model="form.category" placeholder="选择类别" style="width: 100%">
+              <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+            </el-select>
+          </el-form-item>
+        </div>
+        <div class="dialog-form-row">
+          <el-form-item label="备注" class="flex-item">
+            <el-input v-model="form.remark" placeholder="备注（选填）" />
+          </el-form-item>
+          <el-form-item label="状态" class="flex-item">
+            <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
+          </el-form-item>
         </div>
 
-        <el-button class="add-btn" type="primary" plain @click="addMaterial">＋ 添加材料</el-button>
+        <el-divider content-position="left">
+          <span class="divider-title">配方明细（价格自动计算）</span>
+        </el-divider>
 
-        <el-divider />
+        <!-- 配方表头 -->
+        <div class="material-head">
+          <span style="flex: 2">材料名称</span>
+          <span style="flex: 1">用量</span>
+          <span style="width: 90px">单位</span>
+          <span style="flex: 1">单价(元)</span>
+          <span style="width: 110px; text-align: right">小计</span>
+          <span style="width: 40px"></span>
+        </div>
+
+        <div v-for="(m, index) in form.materials" :key="index" class="material-row">
+          <el-form-item label-width="0" class="material-name-field" :prop="`materials.${index}.materialName`" :rules="[{ required: true, message: '必填', trigger: 'blur' }]">
+            <el-input v-model="m.materialName" placeholder="材料名称" />
+          </el-form-item>
+          <el-input-number v-model="m.quantity" :min="0.001" :precision="3" :step="0.1" controls-position="right" placeholder="用量" class="num-field" />
+          <el-select v-model="m.unit" placeholder="单位" class="unit-field">
+            <el-option v-for="u in units" :key="u" :label="u" :value="u" />
+          </el-select>
+          <el-input-number v-model="m.unitPrice" :min="0" :precision="2" :step="0.5" controls-position="right" placeholder="单价" class="num-field" />
+          <span class="amount">¥{{ calcAmount(m) }}</span>
+          <el-button type="danger" circle plain size="small" @click="removeMaterial(index)">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </div>
+
+        <el-button class="add-btn" type="primary" plain @click="addMaterial">
+          <el-icon><Plus /></el-icon>添加材料
+        </el-button>
+
         <div class="total-price">
           菜品总价：<span class="price">¥{{ totalPrice }}</span>
         </div>
@@ -122,6 +209,9 @@ const list = ref([])
 const total = ref(0)
 const loading = ref(false)
 const query = reactive({ pageNum: 1, pageSize: 10, name: '', category: '' })
+
+// 启用中的菜品数量（当前页内统计，供卡片展示）
+const enabledCount = computed(() => list.value.filter((d) => d.status === 1).length)
 
 const dialogVisible = ref(false)
 const editingId = ref(null)
@@ -163,6 +253,11 @@ const loadData = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const handleSearch = () => {
+  query.pageNum = 1
+  loadData()
 }
 
 const addMaterial = () => {
@@ -232,7 +327,7 @@ const handleSave = () => {
 }
 
 const handleDelete = (row) => {
-  ElMessageBox.confirm(`确定删除菜品「${row.name}」吗？`, '提示', { type: 'warning' })
+  ElMessageBox.confirm(`确定删除菜品「${row.name}」吗？`, '删除确认', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
     .then(async () => {
       try {
         await deleteDish(row.id)
@@ -283,20 +378,118 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 统计卡片 */
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+.stat-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+.stat-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: #303133;
+  line-height: 1.2;
+}
+.stat-label {
+  font-size: 13px;
+  color: #909399;
+}
+
 .toolbar {
   display: flex;
-  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 16px;
   flex-wrap: wrap;
+  gap: 10px;
+}
+.toolbar-left,
+.toolbar-right {
+  display: flex;
+  gap: 10px;
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.dish-name {
+  font-weight: 600;
+  color: #303133;
+}
+.price-text {
+  color: #f56c6c;
+  font-weight: 600;
+}
+
+.material-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .material-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
-  color: #666;
 }
+.material-name {
+  color: #606266;
+  flex: 1;
+}
+.material-calc {
+  color: #909399;
+}
+.material-amount {
+  color: #e6a23c;
+  min-width: 52px;
+  text-align: right;
+}
+
 .pagination {
   margin-top: 16px;
   justify-content: flex-end;
+}
+
+/* 弹窗内配方表单 */
+.dialog-form-row {
+  display: flex;
+  gap: 16px;
+}
+.flex-item {
+  flex: 1;
+}
+.divider-title {
+  font-weight: 600;
+  color: #303133;
+}
+.material-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 4px;
+  color: #909399;
+  font-size: 12px;
+  background: #fafafa;
+  border-radius: 4px;
+  margin-bottom: 4px;
 }
 .material-row {
   display: flex;
@@ -307,24 +500,38 @@ onMounted(() => {
 .material-row .el-form-item {
   margin-bottom: 0;
 }
+.material-name-field {
+  flex: 2;
+}
+.num-field {
+  flex: 1;
+  min-width: 90px;
+}
+.unit-field {
+  width: 90px;
+}
 .amount {
   width: 110px;
   text-align: right;
   color: #e6a23c;
   font-size: 13px;
   white-space: nowrap;
+  font-weight: 600;
 }
 .add-btn {
   width: 100%;
   border-style: dashed;
+  margin-top: 4px;
 }
 .total-price {
   text-align: right;
-  font-size: 16px;
+  font-size: 15px;
+  margin-top: 12px;
+  color: #606266;
 }
 .price {
   color: #f56c6c;
-  font-size: 22px;
-  font-weight: bold;
+  font-size: 24px;
+  font-weight: 700;
 }
 </style>

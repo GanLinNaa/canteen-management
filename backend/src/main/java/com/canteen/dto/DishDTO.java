@@ -1,6 +1,7 @@
 package com.canteen.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -44,12 +45,14 @@ public class DishDTO {
         private String materialName;
 
         @NotNull(message = "用量不能为空")
+        @DecimalMin(value = "0.001", message = "用量必须大于 0")
         private java.math.BigDecimal quantity;
 
         @NotBlank(message = "单位不能为空")
         private String unit;
 
         @NotNull(message = "单位价格不能为空")
+        @DecimalMin(value = "0", message = "单位价格不能为负数")
         private java.math.BigDecimal unitPrice;
     }
 }

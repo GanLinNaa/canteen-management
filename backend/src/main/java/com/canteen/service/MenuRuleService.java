@@ -33,7 +33,9 @@ public class MenuRuleService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void save(MenuRuleDTO dto) {
-        menuRuleMapper.delete(new LambdaQueryWrapper<MenuRule>().ne(MenuRule::getId, 0L));
+        // 必须物理删除：menu_rule 有唯一索引 (meal_type, category)，
+        // 逻辑删除只会把 deleted 置 1，旧行仍占用唯一键，重新插入会冲突
+        menuRuleMapper.deleteAllPhysical();
         if (dto.getRules() == null) {
             return;
         }
